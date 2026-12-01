@@ -1,0 +1,54 @@
+{
+  "schema": "weekly-receipt/v1",
+  "mode": "synthetic",
+  "receiptKey": "weekly:2026-09-20",
+  "weekEnding": "2026-09-20",
+  "status": "ready",
+  "expectedCount": 2,
+  "accepted": [
+    {
+      "sourceId": "demo-orchard-01",
+      "propertyId": "ORCHARD",
+      "revision": 1,
+      "units": 126,
+      "occupied": 115,
+      "rentCollectedCents": 14420000,
+      "openWorkOrders": 13
+    },
+    {
+      "sourceId": "demo-ridge-02",
+      "propertyId": "RIDGE",
+      "revision": 2,
+      "units": 84,
+      "occupied": 79,
+      "rentCollectedCents": 10380000,
+      "openWorkOrders": 8
+    }
+  ],
+  "exceptions": [
+    {
+      "code": "replay_ignored",
+      "sourceId": "demo-ridge-02",
+      "propertyId": "RIDGE"
+    },
+    {
+      "code": "out_of_scope",
+      "sourceId": "demo-orchard-prior",
+      "propertyId": "ORCHARD",
+      "weekEnding": "2026-09-13"
+    },
+    {
+      "code": "superseded_revision",
+      "sourceId": "demo-ridge-01",
+      "propertyId": "RIDGE"
+    }
+  ],
+  "blockers": [],
+  "totals": {
+    "units": 210,
+    "occupied": 194,
+    "rentCollectedCents": 24800000,
+    "openWorkOrders": 21,
+    "occupancyPercent": 92.38
+  }
+}

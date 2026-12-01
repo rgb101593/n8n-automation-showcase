@@ -1,0 +1,11 @@
+{
+  "name": "n8n-operations-showcase",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  }
+}

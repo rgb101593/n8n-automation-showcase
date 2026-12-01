@@ -1,0 +1,101 @@
+{
+  "schema": "delivery-assurance/v1",
+  "mode": "synthetic",
+  "checkedAt": "2026-09-21T15:00:00Z",
+  "results": [
+    {
+      "occurrenceKey": "ridge-intake@2026-09-21T12:00:00Z",
+      "status": "verified",
+      "evidence": "fixture:ridge-receipt-v2",
+      "attempts": [
+        {
+          "runId": "r-002",
+          "status": "failed"
+        },
+        {
+          "runId": "r-003",
+          "status": "succeeded"
+        }
+      ],
+      "deadlineAt": "2026-09-21T13:00:00.000Z"
+    },
+    {
+      "occurrenceKey": "orchard-intake@2026-09-21T12:00:00Z",
+      "status": "no_run",
+      "evidence": null,
+      "attempts": [],
+      "deadlineAt": "2026-09-21T13:00:00.000Z"
+    },
+    {
+      "occurrenceKey": "weekly-ledger@2026-09-21T12:30:00Z",
+      "status": "execution_failed",
+      "evidence": "l-001",
+      "attempts": [
+        {
+          "runId": "l-001",
+          "status": "failed"
+        }
+      ],
+      "deadlineAt": "2026-09-21T13:30:00.000Z"
+    },
+    {
+      "occurrenceKey": "weekly-work-orders@2026-09-21T12:30:00Z",
+      "status": "missing_output",
+      "evidence": "w-001",
+      "attempts": [
+        {
+          "runId": "w-001",
+          "status": "succeeded"
+        }
+      ],
+      "deadlineAt": "2026-09-21T13:30:00.000Z"
+    },
+    {
+      "occurrenceKey": "holiday-summary@2026-09-21T13:00:00Z",
+      "status": "intentionally_skipped",
+      "evidence": "Synthetic holiday moratorium",
+      "attempts": [],
+      "deadlineAt": "2026-09-21T14:00:00.000Z"
+    },
+    {
+      "occurrenceKey": "afternoon-digest@2026-09-21T14:45:00Z",
+      "status": "awaiting_grace",
+      "evidence": null,
+      "attempts": [],
+      "deadlineAt": "2026-09-21T15:30:00.000Z"
+    },
+    {
+      "occurrenceKey": "late-review@2026-09-21T13:00:00Z",
+      "status": "verified_late",
+      "evidence": "fixture:review-v1",
+      "attempts": [
+        {
+          "runId": "lr-001",
+          "status": "succeeded"
+        }
+      ],
+      "deadlineAt": "2026-09-21T13:15:00.000Z"
+    }
+  ],
+  "alertCandidates": [
+    {
+      "dedupeKey": "orchard-intake@2026-09-21T12:00:00Z",
+      "status": "no_run"
+    },
+    {
+      "dedupeKey": "weekly-ledger@2026-09-21T12:30:00Z",
+      "status": "execution_failed"
+    },
+    {
+      "dedupeKey": "weekly-work-orders@2026-09-21T12:30:00Z",
+      "status": "missing_output"
+    },
+    {
+      "dedupeKey": "late-review@2026-09-21T13:00:00Z",
+      "status": "verified_late"
+    }
+  ],
+  "unmatchedObservedOccurrences": [
+    "orchard-intake@2026-09-20T12:00:00Z"
+  ]
+}

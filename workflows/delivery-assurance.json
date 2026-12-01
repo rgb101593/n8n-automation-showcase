@@ -1,0 +1,92 @@
+{
+  "name": "Delivery assurance",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Delivery assurance\nA green execution is not evidence of a delivered output. Track occurrence keys, grace periods, retries, explicit skips and output evidence.\n\nManual run only. No network, credentials, live data or external writes.",
+        "height": 170,
+        "width": 620,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "10000000-0000-4000-8000-000000000000",
+      "name": "Synthetic fixture notes"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        16,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Run manually"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [{json:{\n  \"checkedAt\": \"2026-09-21T15:00:00Z\",\n  \"expected\": [\n    {\n      \"id\": \"ridge-intake\",\n      \"dueAt\": \"2026-09-21T12:00:00Z\",\n      \"graceMinutes\": 60\n    },\n    {\n      \"id\": \"orchard-intake\",\n      \"dueAt\": \"2026-09-21T12:00:00Z\",\n      \"graceMinutes\": 60\n    },\n    {\n      \"id\": \"weekly-ledger\",\n      \"dueAt\": \"2026-09-21T12:30:00Z\",\n      \"graceMinutes\": 60\n    },\n    {\n      \"id\": \"weekly-work-orders\",\n      \"dueAt\": \"2026-09-21T12:30:00Z\",\n      \"graceMinutes\": 60\n    },\n    {\n      \"id\": \"holiday-summary\",\n      \"dueAt\": \"2026-09-21T13:00:00Z\",\n      \"graceMinutes\": 60,\n      \"skipReason\": \"Synthetic holiday moratorium\"\n    },\n    {\n      \"id\": \"afternoon-digest\",\n      \"dueAt\": \"2026-09-21T14:45:00Z\",\n      \"graceMinutes\": 45\n    },\n    {\n      \"id\": \"late-review\",\n      \"dueAt\": \"2026-09-21T13:00:00Z\",\n      \"graceMinutes\": 15\n    }\n  ],\n  \"observed\": [\n    {\n      \"id\": \"ridge-intake\",\n      \"dueAt\": \"2026-09-21T12:00:00Z\",\n      \"runId\": \"r-002\",\n      \"finishedAt\": \"2026-09-21T12:04:00Z\",\n      \"status\": \"failed\"\n    },\n    {\n      \"id\": \"ridge-intake\",\n      \"dueAt\": \"2026-09-21T12:00:00Z\",\n      \"runId\": \"r-003\",\n      \"finishedAt\": \"2026-09-21T12:10:00Z\",\n      \"status\": \"succeeded\",\n      \"verifiedOutput\": \"fixture:ridge-receipt-v2\"\n    },\n    {\n      \"id\": \"weekly-ledger\",\n      \"dueAt\": \"2026-09-21T12:30:00Z\",\n      \"runId\": \"l-001\",\n      \"finishedAt\": \"2026-09-21T12:31:00Z\",\n      \"status\": \"failed\"\n    },\n    {\n      \"id\": \"weekly-work-orders\",\n      \"dueAt\": \"2026-09-21T12:30:00Z\",\n      \"runId\": \"w-001\",\n      \"finishedAt\": \"2026-09-21T12:35:00Z\",\n      \"status\": \"succeeded\"\n    },\n    {\n      \"id\": \"late-review\",\n      \"dueAt\": \"2026-09-21T13:00:00Z\",\n      \"runId\": \"lr-001\",\n      \"finishedAt\": \"2026-09-21T14:10:00Z\",\n      \"status\": \"succeeded\",\n      \"verifiedOutput\": \"fixture:review-v1\"\n    },\n    {\n      \"id\": \"orchard-intake\",\n      \"dueAt\": \"2026-09-20T12:00:00Z\",\n      \"runId\": \"o-old\",\n      \"finishedAt\": \"2026-09-20T12:20:00Z\",\n      \"status\": \"succeeded\",\n      \"verifiedOutput\": \"fixture:orchard-prior-period\"\n    }\n  ]\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Load fictional inputs"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const {checkedAt, expected, observed} = $input.first().json;\nconst utc = (v) => {\n  if (typeof v !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/.test(v) || !Number.isFinite(Date.parse(v)) || new Date(v).toISOString().replace('.000Z','Z') !== v) throw new Error('Expected a UTC timestamp in YYYY-MM-DDTHH:mm:ssZ');\n  return Date.parse(v);\n};\nconst cleanId = (v) => typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,59}$/.test(v);\nconst occurrence = (row) => row.id + '@' + row.dueAt;\nconst now = utc(checkedAt);\nif (!Array.isArray(expected) || !expected.length || !Array.isArray(observed)) throw new Error('Expected occurrences and observed outcomes are required');\nconst runs = new Map();\nfor (const r of observed) {\n  if (!cleanId(r.id) || !cleanId(r.runId) || !['failed','succeeded'].includes(r.status) || (r.verifiedOutput && (r.status !== 'succeeded' || typeof r.verifiedOutput !== 'string' || !r.verifiedOutput.startsWith('fixture:')))) throw new Error('Invalid observation');\n  const due = utc(r.dueAt), finish = utc(r.finishedAt);\n  if (finish < due) throw new Error('Observation finished before its occurrence');\n  if (finish > now) continue;\n  const k = occurrence(r);\n  const seen = runs.get(k) ?? new Map();\n  if (seen.has(r.runId) && JSON.stringify(seen.get(r.runId)) !== JSON.stringify(r)) throw new Error('Conflicting observations for ' + k + ' / ' + r.runId);\n  seen.set(r.runId,r);\n  runs.set(k,seen);\n}\nconst used = new Set();\nconst results = expected.map(e => {\n  const due = utc(e.dueAt);\n  if (!cleanId(e.id) || !Number.isInteger(e.graceMinutes) || e.graceMinutes < 0 || e.graceMinutes > 1440 || (e.skipReason !== undefined && (typeof e.skipReason !== 'string' || !e.skipReason.trim()))) throw new Error('Invalid expected occurrence');\n  const k = occurrence(e);\n  if (used.has(k)) throw new Error('Duplicate expected occurrence ' + k);\n  used.add(k);\n  const deadline = due + e.graceMinutes * 60000;\n  const attempts = [...(runs.get(k)?.values() ?? [])].sort((a,b) => a.finishedAt.localeCompare(b.finishedAt) || a.runId.localeCompare(b.runId));\n  const successes = attempts.filter(r => r.status === 'succeeded');\n  const verified = successes.find(r => r.verifiedOutput);\n  let status, evidence = null;\n  if (e.skipReason) { status = 'intentionally_skipped'; evidence = e.skipReason; }\n  else if (verified) { status = utc(verified.finishedAt) <= deadline ? 'verified' : 'verified_late'; evidence = verified.verifiedOutput; }\n  else if (now < deadline) { status = 'awaiting_grace'; }\n  else if (successes.length) { status = 'missing_output'; evidence = successes.at(-1).runId; }\n  else if (attempts.length) { status = 'execution_failed'; evidence = attempts.at(-1).runId; }\n  else { status = 'no_run'; }\n  return {occurrenceKey:k, status, evidence, attempts:attempts.map(a => ({runId:a.runId,status:a.status})), deadlineAt:new Date(deadline).toISOString()};\n});\nconst alertStatuses = new Set(['missing_output','execution_failed','no_run','verified_late']);\nreturn [{json:{schema:'delivery-assurance/v1', mode:'synthetic', checkedAt, results, alertCandidates:results.filter(r=>alertStatuses.has(r.status)).map(r=>({dedupeKey:r.occurrenceKey,status:r.status})), unmatchedObservedOccurrences:[...runs.keys()].filter(k=>!used.has(k)).sort()}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Classify delivery health"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Load fictional inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load fictional inputs": {
+      "main": [
+        [
+          {
+            "node": "Classify delivery health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

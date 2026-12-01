@@ -1,0 +1,92 @@
+{
+  "name": "Weekly property report intake",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly property report intake\nKeep the newest unambiguous property revision. Duplicate deliveries and stale periods are recorded; missing or conflicting reports block the rollup.\n\nManual run only. No network, credentials, live data or external writes.",
+        "height": 170,
+        "width": 620,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "10000000-0000-4000-8000-000000000000",
+      "name": "Synthetic fixture notes"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        16,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Run manually"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [{json:{\n  \"weekEnding\": \"2026-09-20\",\n  \"expectedProperties\": [\n    \"RIDGE\",\n    \"ORCHARD\"\n  ],\n  \"deliveries\": [\n    {\n      \"sourceId\": \"demo-ridge-01\",\n      \"propertyId\": \"RIDGE\",\n      \"weekEnding\": \"2026-09-20\",\n      \"revision\": 1,\n      \"units\": 84,\n      \"occupied\": 78,\n      \"rentCollectedCents\": 10230000,\n      \"openWorkOrders\": 9\n    },\n    {\n      \"sourceId\": \"demo-ridge-02\",\n      \"propertyId\": \"RIDGE\",\n      \"weekEnding\": \"2026-09-20\",\n      \"revision\": 2,\n      \"units\": 84,\n      \"occupied\": 79,\n      \"rentCollectedCents\": 10380000,\n      \"openWorkOrders\": 8\n    },\n    {\n      \"sourceId\": \"demo-ridge-02\",\n      \"propertyId\": \"RIDGE\",\n      \"weekEnding\": \"2026-09-20\",\n      \"revision\": 2,\n      \"units\": 84,\n      \"occupied\": 79,\n      \"rentCollectedCents\": 10380000,\n      \"openWorkOrders\": 8\n    },\n    {\n      \"sourceId\": \"demo-orchard-01\",\n      \"propertyId\": \"ORCHARD\",\n      \"weekEnding\": \"2026-09-20\",\n      \"revision\": 1,\n      \"units\": 126,\n      \"occupied\": 115,\n      \"rentCollectedCents\": 14420000,\n      \"openWorkOrders\": 13\n    },\n    {\n      \"sourceId\": \"demo-orchard-prior\",\n      \"propertyId\": \"ORCHARD\",\n      \"weekEnding\": \"2026-09-13\",\n      \"revision\": 1,\n      \"units\": 126,\n      \"occupied\": 114,\n      \"rentCollectedCents\": 14100000,\n      \"openWorkOrders\": 15\n    }\n  ]\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Load fictional inputs"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const {weekEnding, expectedProperties, deliveries} = $input.first().json;\nconst validDay = (v) => typeof v === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;\nconst key = (v) => typeof v === 'string' && /^[A-Z][A-Z0-9-]{0,29}$/.test(v);\nconst uint = (v) => Number.isSafeInteger(v) && v >= 0;\nif (!validDay(weekEnding) || !Array.isArray(expectedProperties) || !expectedProperties.length || !expectedProperties.every(key) || new Set(expectedProperties).size !== expectedProperties.length || !Array.isArray(deliveries)) {\n  throw new Error('Expected a valid week, unique property IDs and a delivery list');\n}\nconst exceptions = [], accepted = [], groups = new Map(), theseSources = new Map(), blockers = [];\nfor (const [index, row] of deliveries.entries()) {\n  if (!row || typeof row.sourceId !== 'string' || !row.sourceId.trim() || !key(row.propertyId) || !validDay(row.weekEnding)) {\n    exceptions.push({code:'invalid_identity', row:index + 1});\n    blockers.push({code:'unroutable_record', row:index + 1});\n    continue;\n  }\n  const {sourceId, propertyId, revision, units, occupied, rentCollectedCents, openWorkOrders} = row;\n  if (row.weekEnding !== weekEnding || !expectedProperties.includes(propertyId)) {\n    exceptions.push({code:'out_of_scope', sourceId, propertyId, weekEnding:row.weekEnding});\n    continue;\n  }\n  if (![revision, units, occupied, rentCollectedCents, openWorkOrders].every(uint) || revision < 1 || units < 1 || occupied > units) {\n    blockers.push({code:'invalid_values', sourceId, propertyId});\n    continue;\n  }\n  const record = {sourceId, propertyId, revision, units, occupied, rentCollectedCents, openWorkOrders};\n  const signature = JSON.stringify(record);\n  if (theseSources.has(sourceId)) {\n    if (theseSources.get(sourceId) === signature) exceptions.push({code:'replay_ignored', sourceId, propertyId});\n    else blockers.push({code:'source_id_conflict', sourceId, propertyId});\n    continue;\n  }\n  theseSources.set(sourceId, signature);\n  const revisions = groups.get(propertyId) ?? [];\n  revisions.push(record);\n  groups.set(propertyId, revisions);\n}\nfor (const propertyId of [...expectedProperties].sort()) {\n  const rows = groups.get(propertyId);\n  if (!rows?.length) { blockers.push({code:'missing_property', propertyId}); continue; }\n  const latest = Math.max(...rows.map((row) => row.revision));\n  const candidates = rows.filter((row) => row.revision === latest);\n  if (candidates.length !== 1) {\n    blockers.push({code:'ambiguous_latest_revision', propertyId, revision:latest, sources:candidates.map(r => r.sourceId).sort()});\n    continue;\n  }\n  accepted.push(candidates[0]);\n  for (const row of rows.filter(row => row.revision < latest)) exceptions.push({code:'superseded_revision', sourceId:row.sourceId, propertyId});\n}\nconst fields = ['units','occupied','rentCollectedCents','openWorkOrders'];\nconst totals = Object.fromEntries(fields.map((field) => [field, accepted.reduce((sum,row) => sum + row[field], 0)]));\nif (!Object.values(totals).every(Number.isSafeInteger)) blockers.push({code:'aggregation_overflow'});\nif (!blockers.length) totals.occupancyPercent = Math.round(10000 * (totals.occupied / totals.units)) / 100;\nreturn [{json:{schema:'weekly-receipt/v1', mode:'synthetic', receiptKey:'weekly:' + weekEnding, weekEnding, status:blockers.length ? 'blocked' : 'ready', expectedCount:expectedProperties.length, accepted, exceptions, blockers, totals:blockers.length ? null : totals}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        240
+      ],
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Validate and reconcile"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Load fictional inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load fictional inputs": {
+      "main": [
+        [
+          {
+            "node": "Validate and reconcile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
